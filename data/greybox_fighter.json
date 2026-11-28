@@ -1,0 +1,163 @@
+{
+  "name": "灰盒人",
+  "hp": 1000,
+  "walk_forward": 2.5,
+  "walk_back": 2.0,
+  "jump": { "prejump": 4, "vy": -7.4, "gravity": 0.39, "vx_forward": 2.6, "vx_back": 2.2, "landing": 3 },
+
+  "boxes": {
+    "stand":  { "hurt": [ { "x": -12, "y": -78, "w": 24, "h": 78 } ], "push": { "x": -11, "y": -72, "w": 22, "h": 72 } },
+    "crouch": { "hurt": [ { "x": -13, "y": -50, "w": 26, "h": 50 } ], "push": { "x": -12, "y": -48, "w": 24, "h": 48 } },
+    "air":    { "hurt": [ { "x": -12, "y": -74, "w": 24, "h": 58 } ], "push": { "x": -11, "y": -70, "w": 22, "h": 54 } }
+  },
+
+  "moves": {
+    "dp": {
+      "name": "升龙拳",
+      "input": { "motion": "623", "button": "P" },
+      "startup": 4, "active": 10, "recovery": 24, "landing": 10,
+      "invuln": [1, 6],
+      "hitstun": 20, "blockstun": 16, "hitstop": 10, "pushback_block": 10,
+      "velocity": [ { "frame": 4, "vx": 1.5, "vy": -7.0 }, { "frame": 14, "vx": 0.5 } ],
+      "hitboxes": [
+        { "x": 4, "y": -96, "w": 24, "h": 60, "frames": [4, 7], "damage": 120, "hitstop": 12, "launch": { "vx": 1.5, "vy": -5.5 } },
+        { "x": 4, "y": -96, "w": 20, "h": 40, "frames": [8, 13], "damage": 70, "launch": { "vx": 1.0, "vy": -3.5 } }
+      ]
+    },
+    "fireball": {
+      "name": "波动拳",
+      "input": { "motion": "236", "button": "P" },
+      "startup": 13, "active": 2, "recovery": 30,
+      "projectile": {
+        "frame": 13, "x": 30, "y": -62, "w": 18, "h": 14, "vx": 3.5, "life": 150,
+        "damage": 60, "hitstun": 20, "blockstun": 18, "hitstop": 8, "chip": 10, "pushback": 10, "pushback_block": 12
+      },
+      "hurtboxes": [ { "x": 6, "y": -66, "w": 22, "h": 12, "frames": [10, 30] } ]
+    },
+    "tatsu": {
+      "name": "旋风腿",
+      "input": { "motion": "214", "button": "K" },
+      "startup": 9, "active": 14, "recovery": 14,
+      "blockstun": 14, "pushback_block": 4,
+      "velocity": [ { "frame": 6, "vx": 2.6 }, { "frame": 23, "vx": 0 } ],
+      "hitboxes": [
+        { "x": -30, "y": -64, "w": 60, "h": 14, "frames": [9, 14], "hit": 0, "damage": 50, "hitstun": 28, "pushback": 2, "hitstop": 6 },
+        { "x": -30, "y": -64, "w": 60, "h": 14, "frames": [16, 22], "hit": 1, "damage": 60, "knockdown": true, "hitstop": 10, "pushback_block": 12 }
+      ]
+    },
+
+    "cmd_6hp": {
+      "name": "前冲肘（中段）",
+      "input": { "button": "HP", "dir": 6, "stance": "stand" },
+      "startup": 18, "active": 2, "recovery": 14,
+      "damage": 60, "hitstun": 18, "blockstun": 12, "hitstop": 10, "guard": "high",
+      "velocity": [ { "frame": 1, "vx": 1.2 }, { "frame": 18, "vx": 0 } ],
+      "hitboxes": [ { "x": 8, "y": -86, "w": 32, "h": 46 } ],
+      "hurtboxes": [ { "x": 6, "y": -86, "w": 26, "h": 30, "frames": [12, 26] } ]
+    },
+
+    "st_lp": {
+      "name": "站轻拳",
+      "input": { "button": "LP", "stance": "stand" },
+      "startup": 4, "active": 2, "recovery": 7,
+      "damage": 30, "hitstun": 13, "blockstun": 10, "hitstop": 7, "pushback": 6, "pushback_block": 8,
+      "hitboxes": [ { "x": 8, "y": -62, "w": 30, "h": 14 } ],
+      "hurtboxes": [ { "x": 8, "y": -62, "w": 24, "h": 12, "frames": [3, 9] } ],
+      "cancel": { "window": [4, 10], "into": ["special", "st_lp", "cr_lp", "cr_lk"] }
+    },
+    "st_lk": {
+      "name": "站轻脚",
+      "input": { "button": "LK", "stance": "stand" },
+      "startup": 5, "active": 3, "recovery": 9,
+      "damage": 35, "hitstun": 14, "blockstun": 11, "hitstop": 7,
+      "hitboxes": [ { "x": 6, "y": -40, "w": 34, "h": 10 } ],
+      "hurtboxes": [ { "x": 6, "y": -40, "w": 28, "h": 10, "frames": [4, 13] } ],
+      "cancel": { "window": [5, 12], "into": ["special"] }
+    },
+    "st_hp": {
+      "name": "站重拳",
+      "input": { "button": "HP", "stance": "stand" },
+      "startup": 7, "active": 3, "recovery": 18,
+      "damage": 90, "hitstun": 21, "blockstun": 16, "hitstop": 11, "pushback": 8, "pushback_block": 12,
+      "hitboxes": [ { "x": 10, "y": -66, "w": 40, "h": 20 } ],
+      "hurtboxes": [ { "x": 8, "y": -66, "w": 34, "h": 16, "frames": [5, 22] } ],
+      "cancel": { "window": [7, 13], "into": ["special"] }
+    },
+    "st_hk": {
+      "name": "站重脚",
+      "input": { "button": "HK", "stance": "stand" },
+      "startup": 10, "active": 4, "recovery": 20,
+      "damage": 100, "hitstun": 22, "blockstun": 17, "hitstop": 11, "pushback": 10, "pushback_block": 14,
+      "hitboxes": [ { "x": 10, "y": -58, "w": 52, "h": 12 } ],
+      "hurtboxes": [ { "x": 8, "y": -58, "w": 46, "h": 12, "frames": [8, 26] } ]
+    },
+
+    "cr_lp": {
+      "name": "蹲轻拳",
+      "input": { "button": "LP", "stance": "crouch" },
+      "startup": 4, "active": 2, "recovery": 7,
+      "damage": 25, "hitstun": 12, "blockstun": 10, "hitstop": 7,
+      "hitboxes": [ { "x": 6, "y": -42, "w": 28, "h": 8 } ],
+      "hurtboxes": [ { "x": 6, "y": -42, "w": 22, "h": 8, "frames": [3, 9] } ],
+      "cancel": { "window": [4, 10], "into": ["special", "cr_lp", "cr_lk", "st_lp"] }
+    },
+    "cr_lk": {
+      "name": "蹲轻脚（下段）",
+      "input": { "button": "LK", "stance": "crouch" },
+      "startup": 5, "active": 2, "recovery": 8,
+      "damage": 25, "hitstun": 12, "blockstun": 10, "hitstop": 7, "guard": "low",
+      "hitboxes": [ { "x": 4, "y": -10, "w": 36, "h": 8 } ],
+      "hurtboxes": [ { "x": 4, "y": -10, "w": 30, "h": 8, "frames": [4, 11] } ],
+      "cancel": { "window": [5, 11], "into": ["special", "cr_lk", "cr_lp", "st_lp"] }
+    },
+    "cr_hp": {
+      "name": "蹲重拳（对空）",
+      "input": { "button": "HP", "stance": "crouch" },
+      "startup": 6, "active": 4, "recovery": 18,
+      "damage": 80, "hitstun": 20, "blockstun": 15, "hitstop": 10,
+      "hitboxes": [ { "x": 2, "y": -96, "w": 26, "h": 50 } ],
+      "hurtboxes": [ { "x": 2, "y": -90, "w": 20, "h": 36, "frames": [6, 20] } ],
+      "cancel": { "window": [6, 12], "into": ["special"] }
+    },
+    "cr_hk": {
+      "name": "扫腿（下段）",
+      "input": { "button": "HK", "stance": "crouch" },
+      "startup": 8, "active": 3, "recovery": 22,
+      "damage": 90, "blockstun": 14, "hitstop": 10, "guard": "low", "knockdown": true, "pushback_block": 10,
+      "hitboxes": [ { "x": 6, "y": -10, "w": 56, "h": 10 } ],
+      "hurtboxes": [ { "x": 6, "y": -10, "w": 50, "h": 10, "frames": [7, 28] } ]
+    },
+
+    "j_lp": {
+      "name": "跳轻拳",
+      "input": { "button": "LP", "stance": "air" },
+      "startup": 4, "active": 8, "recovery": 4,
+      "damage": 40, "hitstun": 15, "blockstun": 12, "hitstop": 7,
+      "hitboxes": [ { "x": 6, "y": -56, "w": 22, "h": 10 } ]
+    },
+    "j_lk": {
+      "name": "跳轻脚（逆向）",
+      "input": { "button": "LK", "stance": "air" },
+      "startup": 4, "active": 10, "recovery": 4,
+      "damage": 40, "hitstun": 15, "blockstun": 12, "hitstop": 7,
+      "hitboxes": [
+        { "x": 4, "y": -30, "w": 26, "h": 10 },
+        { "x": -18, "y": -24, "w": 12, "h": 10 }
+      ]
+    },
+    "j_hp": {
+      "name": "跳重拳",
+      "input": { "button": "HP", "stance": "air" },
+      "startup": 7, "active": 6, "recovery": 8,
+      "damage": 80, "hitstun": 18, "blockstun": 14, "hitstop": 10,
+      "hitboxes": [ { "x": 6, "y": -50, "w": 30, "h": 16 } ]
+    },
+    "j_hk": {
+      "name": "跳重脚",
+      "input": { "button": "HK", "stance": "air" },
+      "startup": 8, "active": 6, "recovery": 8,
+      "damage": 90, "hitstun": 19, "blockstun": 14, "hitstop": 10,
+      "hitboxes": [ { "x": 4, "y": -28, "w": 34, "h": 14 } ]
+    }
+  }
+}

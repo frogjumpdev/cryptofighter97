@@ -1,0 +1,103 @@
+# 每次推送到 main：逻辑测试 → 导出网页版 → 发布到 GitHub Pages。
+# 第一次使用前，到仓库 Settings → Pages，把 Source 设为 “GitHub Actions”。
+# 没开启 Pages 时只做测试和导出（导出的网页版可以在 Actions 页面下载），不会报错。
+name: 测试与部署网页版
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 缓存 Godot 和网页导出模板
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-web
+
+      - name: 下载 Godot 和网页导出模板
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          # 完整模板包约 1.2 GB，只解出网页版用到的（约 20 MB）
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz 'templates/web_nothreads_*' 'templates/version.txt'
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dest" && mv templates/* "$dest/" && rm -rf templates templates.tpz
+
+      - name: 导入工程
+        run: ~/godot/godot --headless --path . --import
+
+      - name: 逻辑测试
+        run: |
+          ~/godot/godot --headless --path . --script res://tests/run_tests.gd 2>&1 | tee test.log
+          grep -q " 0 失败" test.log
+
+      - name: 导出网页版
+        run: |
+          mkdir -p build/web
+          ~/godot/godot --headless --path . --export-release "Web" build/web/index.html
+          ls -la build/web
+          test -s build/web/index.wasm && test -s build/web/index.pck
+
+      - name: 上传网页版（可在本次运行的页面下载）
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-build
+          path: build/web
+
+      - name: 检查 GitHub Pages 是否已开启
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" --silent 2>/dev/null; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages 还没开启（Settings → Pages → Source 选 GitHub Actions），本次只测试和导出，不部署。"
+          fi
+
+      - name: 打包给 GitHub Pages
+        if: steps.pages.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 发布到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
