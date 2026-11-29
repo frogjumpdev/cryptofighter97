@@ -90,7 +90,7 @@ ANIMS["st_hp"] = timed("st_hp", [
 
 ### 2. 放文件
 
-把 FBX 放进 `art_src/mixamo/`，文件名按 `art_src/fbx_anims.json` 里写的改（比如 `idle.fbx`、`st_hp.fbx`），也可以反过来改配置里的文件名。**这个文件夹里的 FBX 不会提交到 Git**（Mixamo 不允许公开原始文件）。
+把 FBX 放进 `art_src/mixamo/`，文件名不用改，直接在 `art_src/fbx_anims.json` 里写 Mixamo 下载时的名字（比如 `"Lead Jab (1).fbx"`）。**这个文件夹里的 FBX 不会提交到 Git**（Mixamo 不允许公开原始文件）。
 
 ### 3. 渲染
 
@@ -118,6 +118,11 @@ blender -b --factory-startup -P art_src/render_fbx.py -- --out /tmp/preview --on
 | `"range": [5, 40]` | 只用源动画的这一段（去掉前后多余的部分） | |
 | `"sequence": [ ... ]` | 几段拼起来，每段可以来自不同文件 | 倒地 30 帧 + 起身 |
 | `"reverse": true` | 倒着放 | 拿前进动作当后退 |
+| `"lock": true` | 去掉动作自带的水平位移，原地播放（游戏里的移动由代码控制） | 前冲的拳、走路、被打飞 |
+| `"lower": {"file": ..., "frame": ...}` | 上下半身拼接：骨盆和双腿用另一个动作的某一帧 | 蹲姿 + 刺拳 = 蹲轻拳；空中收腿 + 直拳 = 跳重拳 |
+| `"peak_limb": "hands"` | 自动找最远帧时只看手（`feet` 只看脚，默认都看；用了 `lower` 时默认只看手） | |
+
+整体设置：`height_px` 角色身高（像素）、`palette_size` 调色板颜色数、`p2_hue_shift` P2 色相旋转角度、`p2_keep_skin` P2 换色时是否保留肤色（整个身体都是一种颜色的人偶模型要设成 `false`，否则 P2 和 P1 一样）。
 
 源动画的帧号可以在 Blender 里导入 FBX 后看时间轴，或者在 Mixamo 网页预览里估一下（30 帧 = 1 秒）。
 

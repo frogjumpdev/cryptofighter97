@@ -175,12 +175,25 @@ class FbxCharacter:
         for ob in self.meshes:
             ob.hide_render = not visible
 
-    def copy_pose(self, src_arm):
+    def copy_pose(self, src_arm, lower_only=False):
         for pb in self.arm.pose.bones:
+            if lower_only and not (short(pb.name) == "Hips" or group_of_bone(pb.name).startswith("leg")):
+                continue
             s = src_arm.pose.bones.get(pb.name)
             if s is not None:
                 pb.matrix_basis = s.matrix_basis.copy()
         bpy.context.view_layer.update()
+
+    def lock_root(self, lock):
+        """lock = True：把骨盆水平拉回原点（动作自带的前冲、后退、被打飞的位移去掉），高度不变"""
+        if not hasattr(self, "_base_matrix"):
+            self._base_matrix = self.arm.matrix_world.copy()
+        self.arm.matrix_world = self._base_matrix
+        bpy.context.view_layer.update()
+        if lock:
+            h = self.arm.matrix_world @ find_bone(self.arm, "Hips").head
+            self.arm.matrix_world = Matrix.Translation((-h.x, -h.y, 0)) @ self._base_matrix
+            bpy.context.view_layer.update()
 
     def group_depth(self):
         """各部位组的平均纵深（像素），用来决定内描线画在哪一侧"""
@@ -209,11 +222,12 @@ class Clips:
         return self.cache[name]
 
 
-def auto_peak(src_arm, a, b):
-    """拳脚伸得最远的那一帧：手脚相对骨盆、和起始姿势比移动最多的一帧"""
+def auto_peak(src_arm, a, b, limb="all"):
+    """拳脚伸得最远的那一帧：手脚相对骨盆、和起始姿势比移动最多的一帧。limb = all / hands / feet"""
     sc = bpy.context.scene
     hips = find_bone(src_arm, "Hips")
-    effs = [e for e in (find_bone(src_arm, n) for n in EFFECTORS) if e]
+    names = {"hands": EFFECTORS[:2], "feet": EFFECTORS[2:]}.get(limb, EFFECTORS)
+    effs = [e for e in (find_bone(src_arm, n) for n in names) if e]
     base, best = None, (a, -1.0)
     for f in range(a, b + 1):
         sc.frame_set(f)
@@ -234,13 +248,14 @@ def split(total, n):
     return [base + (1 if i < extra else 0) for i in range(n)]
 
 
-def expand(tag, spec, clips, parent_file=None):
-    """一个动画的配置 → [(持续游戏帧, 文件, 源帧)]"""
+def expand(tag, spec, clips, parent_file=None, parent_lock=False):
+    """一个动画的配置 → [(持续游戏帧, 文件, 源帧, 是否锁定位置)]"""
+    lock = bool(spec.get("lock", parent_lock))
     if "sequence" in spec:
         out = []
         for sub in spec["sequence"]:
-            out += expand(tag, sub, clips, spec.get("file", parent_file))
-        return out
+            out += expand(tag, sub, clips, spec.get("file", parent_file), lock)
+        return out   # 已经是字典列表
     fname = spec.get("file", parent_file)
     arm, a, b = clips.get(fname)
     if "range" in spec:
@@ -249,7 +264,7 @@ def expand(tag, spec, clips, parent_file=None):
     if "peak" in spec:
         if tag not in anims.MOVES:
             raise SystemExit("%s 不是招式，不能用 peak（招式名见 data/greybox_fighter.json）" % tag)
-        p = auto_peak(arm, a, b) if spec["peak"] == "auto" else int(spec["peak"])
+        p = auto_peak(arm, a, b, spec.get("peak_limb", "hands" if "lower" in spec else "all")) if spec["peak"] == "auto" else int(spec["peak"])
         m = anims.MOVES[tag]
         S, act, R = int(m["startup"]), int(m["active"]), int(m["recovery"])
         A, E = S + act - 1, S - 1 + act + R
@@ -262,22 +277,28 @@ def expand(tag, spec, clips, parent_file=None):
                 keys.append((start, int(round(src))))
         ends = [k[0] for k in keys[1:]] + [E + 1]
         log("  %-13s 判定帧对应源动画第 %d 帧（%s）" % (tag, p, "自动" if spec["peak"] == "auto" else "指定"))
-        out = [(e - s, fname, f) for (s, f), e in zip(keys, ends)]
+        out = [(e - s, fname, f, lock) for (s, f), e in zip(keys, ends)]
     elif "drawings" in spec:
         n = int(spec["drawings"])
         durs = split(int(spec.get("duration", n * 4)), n)
-        out = [(durs[i], fname, int(round(a + (b - a) * i / n))) for i in range(n)]
+        out = [(durs[i], fname, int(round(a + (b - a) * i / n)), lock) for i in range(n)]
     elif "at" in spec:
         ts = spec["at"]
         durs = spec.get("durations", [spec.get("duration", 1)] * len(ts))
-        out = [(int(d), fname, int(round(a + (b - a) * float(t)))) for d, t in zip(durs, ts)]
+        out = [(int(d), fname, int(round(a + (b - a) * float(t))), lock) for d, t in zip(durs, ts)]
     else:
         fr = spec.get("frame", "middle")
         f = {"first": a, "last": b, "middle": (a + b) // 2}.get(fr, fr)
-        out = [(int(spec.get("duration", 1)), fname, int(f))]
+        out = [(int(spec.get("duration", 1)), fname, int(f), lock)]
     if spec.get("reverse"):
         out.reverse()
-    return out
+    lower = None
+    if "lower" in spec:   # 下半身（骨盆和双腿）用另一个动作的某一帧，上半身用本动作
+        lw = spec["lower"]
+        larm, la, lb = clips.get(lw["file"])
+        fr = lw.get("frame", "middle")
+        lower = (lw["file"], int({"first": la, "last": lb, "middle": (la + lb) // 2}.get(fr, fr)))
+    return [{"dur": d, "file": f, "frame": fr, "lock": lk, "lower": lower} for d, f, fr, lk in out]
 
 
 # ---------------------------------------------------------------- 调色板
@@ -304,21 +325,21 @@ def build_palette(colors, k, seed=0):
     return np.round(centers)
 
 
-def hue_shift(rgb, degrees):
+def hue_shift(rgb, degrees, keep_skin=True):
     out = []
     for r, g, b in rgb:
         h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-        skin = 0.0 <= h <= 0.14 and 0.12 < s < 0.7 and v > 0.35
+        skin = keep_skin and 0.0 <= h <= 0.14 and 0.12 < s < 0.7 and v > 0.35
         if s > 0.2 and not skin:
             h = (h + degrees / 360.0) % 1.0
         out.append([c * 255 for c in colorsys.hsv_to_rgb(h, s, v)])
     return np.array(out)
 
 
-def luts_for(centers, shift):
+def luts_for(centers, shift, keep_skin=True):
     n = len(centers)
     luts = {}
-    for p, cols in (("p1", centers), ("p2", hue_shift(centers, shift))):
+    for p, cols in (("p1", centers), ("p2", hue_shift(centers, shift, keep_skin))):
         lut = np.zeros((2 * n + 1, 4), np.uint8)
         lut[:n, :3] = np.clip(cols, 0, 255)
         lut[n:2 * n, :3] = np.clip(cols * 0.5, 0, 255)          # 内描线 = 同色压暗
@@ -396,10 +417,16 @@ def main():
         px.setup_camera(sc, char.ppu)
         for tag in fbx_tags:
             drawings = expand(tag, cfg["anims"][tag], clips)
-            for i, (dur, fname, frame) in enumerate(drawings):
-                arm, _, _ = clips.get(fname)
-                sc.frame_set(frame)
+            for i, dw in enumerate(drawings):
+                dur = dw["dur"]
+                arm, _, _ = clips.get(dw["file"])
+                sc.frame_set(dw["frame"])
                 char.copy_pose(arm)
+                if dw["lower"]:
+                    larm, _, _ = clips.get(dw["lower"][0])
+                    sc.frame_set(dw["lower"][1])
+                    char.copy_pose(larm, lower_only=True)
+                char.lock_root(dw["lock"])
                 char.set_mode("color")
                 color = px.render_rgba(sc, os.path.join(tmp, "c.png"))
                 char.set_mode("id")
@@ -412,7 +439,7 @@ def main():
             centers = build_palette([r[3] for r in raw], int(cfg.get("palette_size", 24)))
             n = len(centers)
             line_of = np.array([i + n if i < n else i for i in range(2 * n + 1)])
-            luts = luts_for(centers, float(cfg.get("p2_hue_shift", 150)))
+            luts = luts_for(centers, float(cfg.get("p2_hue_shift", 150)), bool(cfg.get("p2_keep_skin", True)))
             log("  调色板：%d 色（另有 %d 个描线色 + 外轮廓）" % (n, n))
             for tag, i, dur, color, ident, depth in raw:
                 idx = px.to_index(color, ident, depth, centers, np.arange(n), line_of, 2 * n)
