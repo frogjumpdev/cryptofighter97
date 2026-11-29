@@ -59,6 +59,9 @@ jobs:
           ~/godot/godot --headless --path . --script res://tests/run_tests.gd 2>&1 | tee test.log
           grep -q " 0 失败" test.log
 
+      - name: 输入测试（同一帧内按下又松开也不能漏键）
+        run: ~/godot/godot --headless --path . --script res://tests/input_tap_test.gd
+
       - name: 导出网页版
         run: |
           mkdir -p build/web

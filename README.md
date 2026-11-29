@@ -196,6 +196,7 @@ scripts/
     dummy.gd                练习模式假人
 tests/
   run_tests.gd              逻辑测试
+  input_tap_test.gd         输入测试（短按不漏键）
   screenshot.gd             自动截图
 build/web/                  导出结果（不进版本库）
 ```
@@ -215,9 +216,12 @@ build/web/                  导出结果（不进版本库）
 
 ```bash
 godot --headless --path . --script res://tests/run_tests.gd
+godot --headless --path . --script res://tests/input_tap_test.gd
 ```
 
 53 项检查，包括：每个普通技的实测发生帧、实测有利帧与帧数表一致、搓招识别（含“前走接 236 不误出升龙”、键盘 6323 搓升龙）、升龙无敌、上中下段、取消与连打、飞行道具数量限制、跳跃轨迹、推挤框、K.O.、存档读档后的确定性、JSON 写错时的报错。
+
+`input_tap_test.gd` 检查一次按键即使在同一帧里按下又松开（浏览器掉帧时会发生）也不会被漏掉。两项测试都会在每次推送时由 GitHub Actions 自动运行。
 
 ## 网页版要注意的地方
 

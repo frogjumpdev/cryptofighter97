@@ -19,6 +19,8 @@ const FS := 12          # 像素字体的设计尺寸。只用 12 / 24 / 36 这�
 const LINE := 12        # 行距
 const W := C.SCREEN_W
 const H := C.SCREEN_H
+const ACTIONS := [["up", C.UP], ["down", C.DOWN], ["left", C.LEFT], ["right", C.RIGHT],
+	["lp", C.LP], ["lk", C.LK], ["hp", C.HP], ["hk", C.HK]]
 
 var col_player := [Color("4a90e2"), Color("e2574a")]
 var col_accent := [Color("b4dcff"), Color("ffc2b5")]
@@ -58,6 +60,7 @@ var sparks := []
 var shake := 0
 var history := []
 var last_bits := 0
+var latched := [0, 0]        # 两个逻辑帧之间按下过的键（见 _input）
 var combo_show := [{"n": 0, "t": 0}, {"n": 0, "t": 0}]
 var _cam_left := 0
 var _off := Vector2.ZERO
@@ -124,9 +127,8 @@ func _notification(what: int) -> void:
 func _physics_process(_delta: float) -> void:
 	if toast_time > 0:
 		toast_time -= 1
-	if battle == null or focus_paused:
-		return
-	if paused and not step_once:
+	if battle == null or focus_paused or (paused and not step_once):
+		latched = [0, 0]   # 暂停期间的按键不留到恢复以后
 		return
 	if slow and not step_once:
 		slow_tick += 1
@@ -138,6 +140,7 @@ func _physics_process(_delta: float) -> void:
 	if not input_script.is_empty():
 		p1 = input_script.pop_front()
 	var p2 := _read_player(1) if dummy_mode == Dummy.Mode.HUMAN else Dummy.get_input(battle, 1, dummy_mode)
+	latched = [0, 0]
 	battle.step(p1, p2)
 
 	_record_history(p1)
@@ -162,25 +165,26 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## 按键事件一到就记下来。浏览器掉帧时，一次短按可能在同一帧里“按下又松开”，
+## 只在逻辑帧里查“现在是否按住”会漏掉这次按键（连段会断）。
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion or event.is_echo():
+		return
+	for p in 2:
+		var pre := "p%d_" % (p + 1)
+		for a in ACTIONS:
+			if event.is_action_pressed(pre + a[0]):
+				latched[p] |= a[1]
+
+
+## 本逻辑帧的输入 = 现在按住的键 + 上一逻辑帧之后按下过的键
 func _read_player(p: int) -> int:
 	var pre := "p%d_" % (p + 1)
-	var bits := 0
-	if Input.is_action_pressed(pre + "up"):
-		bits |= C.UP
-	if Input.is_action_pressed(pre + "down"):
-		bits |= C.DOWN
-	if Input.is_action_pressed(pre + "left"):
-		bits |= C.LEFT
-	if Input.is_action_pressed(pre + "right"):
-		bits |= C.RIGHT
-	if Input.is_action_pressed(pre + "lp"):
-		bits |= C.LP
-	if Input.is_action_pressed(pre + "lk"):
-		bits |= C.LK
-	if Input.is_action_pressed(pre + "hp"):
-		bits |= C.HP
-	if Input.is_action_pressed(pre + "hk"):
-		bits |= C.HK
+	var bits: int = latched[p]
+	latched[p] = 0
+	for a in ACTIONS:
+		if Input.is_action_pressed(pre + a[0]):
+			bits |= a[1]
 	return bits
 
 
