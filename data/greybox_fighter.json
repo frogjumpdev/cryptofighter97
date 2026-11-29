@@ -29,7 +29,7 @@
       "input": { "motion": "236", "button": "P" },
       "startup": 13, "active": 2, "recovery": 30,
       "projectile": {
-        "frame": 13, "x": 30, "y": -62, "w": 18, "h": 14, "vx": 3.5, "life": 150,
+        "frame": 13, "x": 38, "y": -58, "w": 18, "h": 14, "vx": 3.5, "life": 150,
         "damage": 60, "hitstun": 20, "blockstun": 18, "hitstop": 8, "chip": 10, "pushback": 10, "pushback_block": 12
       },
       "hurtboxes": [ { "x": 6, "y": -66, "w": 22, "h": 12, "frames": [10, 30] } ]
@@ -88,8 +88,8 @@
       "input": { "button": "HK", "stance": "stand" },
       "startup": 10, "active": 4, "recovery": 20,
       "damage": 100, "hitstun": 22, "blockstun": 17, "hitstop": 11, "pushback": 10, "pushback_block": 14,
-      "hitboxes": [ { "x": 10, "y": -58, "w": 52, "h": 12 } ],
-      "hurtboxes": [ { "x": 8, "y": -58, "w": 46, "h": 12, "frames": [8, 26] } ]
+      "hitboxes": [ { "x": 10, "y": -58, "w": 46, "h": 12 } ],
+      "hurtboxes": [ { "x": 8, "y": -58, "w": 40, "h": 12, "frames": [8, 26] } ]
     },
 
     "cr_lp": {
@@ -124,8 +124,8 @@
       "input": { "button": "HK", "stance": "crouch" },
       "startup": 8, "active": 3, "recovery": 22,
       "damage": 90, "blockstun": 14, "hitstop": 10, "guard": "low", "knockdown": true, "pushback_block": 10,
-      "hitboxes": [ { "x": 6, "y": -10, "w": 56, "h": 10 } ],
-      "hurtboxes": [ { "x": 6, "y": -10, "w": 50, "h": 10, "frames": [7, 28] } ]
+      "hitboxes": [ { "x": 6, "y": -10, "w": 48, "h": 10 } ],
+      "hurtboxes": [ { "x": 6, "y": -10, "w": 42, "h": 10, "frames": [7, 28] } ]
     },
 
     "j_lp": {

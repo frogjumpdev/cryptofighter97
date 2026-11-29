@@ -12,9 +12,12 @@ const MoveData = preload("res://scripts/core/move_data.gd")
 const Dummy = preload("res://scripts/core/dummy.gd")
 const InputBuffer = preload("res://scripts/core/input_buffer.gd")
 const InputSetup = preload("res://scripts/input_setup.gd")
+const SpriteSheet = preload("res://scripts/sprite_sheet.gd")
 
 const DATA_PATH := "res://data/greybox_fighter.json"
 const FONT_PATH := "res://fonts/fusion-pixel-12px-proportional-zh_hans.otf"
+const SPRITE_PATH := "res://art/fighter/fighter.json"   # 3D 转像素生成的精灵图（见 art_src/）
+const PALETTES := ["p1", "p2"]
 const FS := 12          # 像素字体的设计尺寸。只用 12 / 24 / 36 这样的整数倍才清晰
 const LINE := 12        # 行距
 const W := C.SCREEN_W
@@ -41,8 +44,9 @@ var meter_colors := {
 var battle: Battle
 var load_error := ""
 var font: Font
+var sheet = null            # 精灵图；没有时退回色块画法
 
-var show_boxes := true
+var show_boxes := false     # 判定框（按 1 显示）
 var show_help := true
 var table_page := -1         # 帧数表：-1 = 关闭，0、1… = 页码（Tab 翻页）
 var paused := false
@@ -72,6 +76,11 @@ var input_script: Array = []
 func _ready() -> void:
 	InputSetup.setup()
 	font = _load_pixel_font()
+	var s = SpriteSheet.load_sheet(SPRITE_PATH)
+	if s.ok:
+		sheet = s
+	else:
+		push_warning(s.error + "，改用色块画角色")
 	_reload(true)
 
 
@@ -329,6 +338,10 @@ func _draw() -> void:
 
 	_draw_stage()
 	for p in battle.projectiles:
+		if sheet != null and sheet.has("fireball_proj"):
+			var i: int = sheet.index_at("fireball_proj", battle.frame, true)
+			sheet.draw(self, PALETTES[p.owner], "fireball_proj", i, _to_screen(p.x, p.y), 1 if p.vx > 0 else -1)
+			continue
 		var r := _rect(battle._proj_rect(p))
 		draw_rect(r.grow(1), Color(1.0, 0.55, 0.15, 0.6))
 		draw_rect(r, Color(1.0, 0.85, 0.4))
@@ -366,6 +379,8 @@ func _draw_fighter(f: Fighter) -> void:
 	var st := f.state
 	var gp := _to_screen(f.x, 0)
 	draw_rect(Rect2(gp.x - 13, gp.y - 1, 26, 2), Color(0, 0, 0, 0.45))
+	if _draw_fighter_sprite(f):
+		return
 
 	if st == Fighter.State.HITSTUN or st == Fighter.State.LAUNCHED:
 		if f.hitstop > 0 or f.state_frame < 3:
@@ -406,10 +421,83 @@ func _draw_fighter(f: Fighter) -> void:
 		draw_rect(_local(f, 10, top + 16, 4, 22), acc)   # 防御姿势：手臂挡在身前
 
 
+## 角色当前该播哪个动画的哪一张：[动画名, 第几张]，没有对应动画时返回 []
+func _sprite_frame(f: Fighter) -> Array:
+	var back_held := (f.input.get_held(0) & (C.LEFT if f.facing > 0 else C.RIGHT)) != 0
+	var guarding := f.threatened and back_held
+	var tag := ""
+	var t := 0
+	var loop := false
+	match f.state:
+		Fighter.State.ATTACK:
+			tag = f.move_id
+			t = f.move_frame - 1
+		Fighter.State.IDLE:
+			tag = "block" if guarding else "idle"
+			t = battle.frame
+			loop = true
+		Fighter.State.WALK_F:
+			tag = "walk_f"
+			t = f.state_frame
+			loop = true
+		Fighter.State.WALK_B:
+			tag = "block" if guarding else "walk_b"
+			t = f.state_frame
+			loop = true
+		Fighter.State.CROUCH:
+			tag = "block_crouch" if guarding else "crouch"
+		Fighter.State.PREJUMP:
+			tag = "prejump"
+		Fighter.State.AIR:
+			# 跳跃：上升 / 最高点 / 下落 三张，按垂直速度选
+			tag = "jump"
+			if sheet != null and sheet.has(tag):
+				return [tag, 0 if f.vy < -200 else (2 if f.vy > 200 else 1)]
+		Fighter.State.LANDING:
+			tag = "land"
+		Fighter.State.FALL:
+			tag = "fall"
+		Fighter.State.HITSTUN:
+			tag = "hit_crouch" if f.stun_crouch else "hit"
+			t = f.state_frame
+		Fighter.State.BLOCKSTUN:
+			tag = "block_crouch" if f.stun_crouch else "block"
+		Fighter.State.LAUNCHED:
+			tag = "launched"
+			if sheet != null and sheet.has(tag):
+				return [tag, 0 if f.vy < 0 else 1]
+		Fighter.State.KNOCKDOWN:
+			tag = "down"
+			t = f.state_frame
+		Fighter.State.KO:
+			tag = "ko"
+	if sheet == null or not sheet.has(tag):
+		return []
+	return [tag, sheet.index_at(tag, t, loop)]
+
+
+func _draw_fighter_sprite(f: Fighter) -> bool:
+	var sf := _sprite_frame(f)
+	if sf.is_empty():
+		return false
+	var mod := Color.WHITE
+	match f.state:
+		Fighter.State.HITSTUN, Fighter.State.LAUNCHED:
+			if f.hitstop > 0 or f.state_frame < 3:
+				mod = Color(2.2, 2.2, 2.2)     # 被打中时闪白
+		Fighter.State.BLOCKSTUN:
+			if f.hitstop > 0:
+				mod = Color(0.8, 0.9, 1.3)     # 防御时偏蓝
+		Fighter.State.KO:
+			mod = Color(0.65, 0.65, 0.7)
+	sheet.draw(self, PALETTES[f.index], sf[0], sf[1], _to_screen(f.x, f.y), f.facing, mod)
+	return true
+
+
 func _draw_boxes(f: Fighter) -> void:
 	var inv := f.is_invuln()
 	for r in f.get_hurtboxes():
-		_box(_rect(r), col_invuln if inv else col_hurt, 0.12)
+		_box(_rect(r), col_invuln if inv else col_hurt, 0.0 if sheet != null else 0.12)
 	for h in f.get_hitboxes(true):
 		if h.spent:   # 已经打中过的攻击框：暗一点（这一招不会再用它打第二次）
 			_box(_rect(h.rect), col_hit.darkened(0.4), 0.12)

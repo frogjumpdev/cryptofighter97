@@ -43,6 +43,7 @@ func _run() -> void:
 	await _until(4)
 	await _shot("01_start")
 	main.show_help = false
+	main.show_boxes = true   # 截图里显示判定框，方便检查美术和判定是否对齐
 	await _until(31)
 	await _shot("02_block_hitstop")
 	await _until(63)

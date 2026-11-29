@@ -40,6 +40,7 @@ func _initialize() -> void:
 	test_ko_and_reset()
 	test_determinism()
 	test_bad_json()
+	test_art_in_sync()
 
 	print("\n%d 通过, %d 失败" % [passes, failures])
 	quit(1 if failures > 0 else 0)
@@ -281,3 +282,34 @@ func test_bad_json() -> void:
 	f.close()
 	var r := MoveData.load_character(path)
 	check(not r.ok and r.error.contains("LX"), "应报 button 错误，实际：%s" % r.get("error", "无"))
+
+
+func test_art_in_sync() -> void:
+	print("美术：每个招式的动画长度 = 招式总帧数（不一致只提示，不算失败）")
+	var f := FileAccess.open("res://art/fighter/fighter.json", FileAccess.READ)
+	if f == null:
+		print("  提示：没有 art/fighter/fighter.json，游戏会用色块画角色")
+		return
+	var d: Dictionary = JSON.parse_string(f.get_as_text())
+	var frames: Array = d.frames
+	var totals := {}
+	for t in d.meta.frameTags:
+		var sum := 0
+		for i in range(int(t["from"]), int(t["to"]) + 1):
+			sum += maxi(1, roundi(float(frames[i].duration) * 60.0 / 1000.0))
+		totals[t.name] = sum
+	var stale := []
+	for id in data.moves:
+		var m: Dictionary = data.moves[id]
+		if not totals.has(id):
+			stale.append("%s（没有动画）" % id)
+		elif totals[id] != m.total:
+			stale.append("%s（动画 %d 帧 / 招式 %d 帧）" % [id, totals[id], m.total])
+	if stale.is_empty():
+		print("  动画与招式数据一致")
+	else:
+		print("  提示：以下招式的动画和帧数对不上，请用 Blender 重新渲染（见 art_src/README.md）：")
+		for x in stale:
+			print("    ", x)
+	for tag in ["idle", "walk_f", "walk_b", "crouch", "jump", "hit", "block", "down", "ko", "fireball_proj"]:
+		check(totals.has(tag), "缺少基础动画 " + tag)
