@@ -3,3 +3,7 @@ build/*
 !build/.gdignore
 *.tmp
 __pycache__/
+art_src/mixamo/*
+!art_src/mixamo/README.md
+*.fbx
+*.FBX

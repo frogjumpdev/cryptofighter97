@@ -29,6 +29,9 @@ blender -b --factory-startup -P art_src/render_fighter.py -- --out /tmp/preview 
 | `rig.py` | 骨骼求解：姿势 → 每个部件的位置和朝向。手脚用两节骨骼 IK，只需要写拳头和脚踝的位置 |
 | `anims.py` | 所有动画和关键姿势。招式的节奏直接读 `data/greybox_fighter.json` |
 | `render_fighter.py` | 在 Blender 里搭模型、逐张渲染、描边、套调色板、打包精灵图 |
+| `render_fbx.py` | 读取 Mixamo 等 FBX 角色和动作来渲染（没提供的动作用程序版补上） |
+| `fbx_anims.json` | FBX 渲染的配置：每个游戏动画用哪个文件、取哪几帧 |
+| `pixelize.py` | 两种渲染共用的部分：相机、卡通材质、描边、调色板、打包 |
 
 ## 原理
 
@@ -73,12 +76,55 @@ ANIMS["st_hp"] = timed("st_hp", [
 
 `character.py` 里的 `PALETTES`：每种材质 4 个颜色（亮、中、暗、内描线）。加一套配色（比如 `"p3"`）会自动多输出一张 `fighter_p3.png`。
 
-## 以后换成真正的 3D 模型
+## 用 Mixamo（或其他 FBX 骨骼动画）
 
-这套流程的后半段（正交相机、无抗锯齿渲染、三色卡通材质、部位编号图描边、调色板、打包成 Aseprite JSON）和模型无关，可以直接沿用。要换成更精细的角色：
+`render_fbx.py` 读取 FBX 角色和动作，用同样的方法（正交相机、无抗锯齿、三档卡通着色、描边、调色板）渲染成游戏用的精灵图。
 
-1. 在 Blender 里导入带骨骼的模型（自己建模、VRoid、或买的模型），动作可以用 Mixamo 之类的动作库，也可以自己 K 帧。
-2. 把 `build_character()` 换成“载入模型 + 给每个材质套卡通材质”，把 `draw_pose()` 里的“摆姿势”换成“跳到动作的第 N 帧”。
-3. 部位编号图：给身体、四肢分别指定编号材质（和现在一样按组区分）。
+### 1. 下载
 
-渲染出来后，也可以导入 Aseprite 再手工修几张关键帧（比如打击的那一帧加个残影）。
+在 Mixamo 选好一个角色，所有动作都用这个角色下载：
+
+- Format：`FBX Binary (.fbx)`；Frames per Second：`30`；Keyframe Reduction：`none`
+- 第一个动作选 **With Skin**（带模型），其余选 **Without Skin**
+- 会移动的动作（走、跳）勾上 **In Place**
+
+### 2. 放文件
+
+把 FBX 放进 `art_src/mixamo/`，文件名按 `art_src/fbx_anims.json` 里写的改（比如 `idle.fbx`、`st_hp.fbx`），也可以反过来改配置里的文件名。**这个文件夹里的 FBX 不会提交到 Git**（Mixamo 不允许公开原始文件）。
+
+### 3. 渲染
+
+```bash
+blender -b --factory-startup -P art_src/render_fbx.py
+```
+
+输出同样是 `art/fighter/`。配置里写了、但文件还不存在的动画，会自动用程序生成的版本补上，所以可以几个几个地加。只想看效果、先不覆盖游戏里的图：
+
+```bash
+blender -b --factory-startup -P art_src/render_fbx.py -- --out /tmp/preview --only idle,st_hp
+```
+
+脚本会自动：把角色转成面朝右、脚底贴地、按 `height_px` 缩放到 78 像素高；把材质换成三档卡通色（保留原来的颜色或贴图）；按骨骼区分身体 / 前后手 / 前后脚来画内描线；把所有原画的颜色聚类成一套调色板；P2 = 有颜色的部分（皮肤除外）转 `p2_hue_shift` 度色相。
+
+### 4. 配置写法（`fbx_anims.json`）
+
+| 写法 | 用途 | 例子 |
+|---|---|---|
+| `"drawings": N, "duration": 帧数` | 循环动画：均匀取 N 张 | 站立、走路 |
+| `"at": [0.25, 0.6], "durations": [7, 7]` | 按比例取几张（0 = 开头，1 = 结尾） | 受击、跳跃 |
+| `"frame": "last"` | 取一张（`first` / `middle` / `last` / 具体帧号） | 蹲、倒地 |
+| `"peak": "auto"` | **招式**：按 `data/greybox_fighter.json` 的帧数排节奏，判定出现的那一帧用拳脚伸得最远的那一帧 | 所有攻击 |
+| `"peak": 14` | 自动找得不对时，手动指定“打到最远”是源动画的第几帧 | |
+| `"range": [5, 40]` | 只用源动画的这一段（去掉前后多余的部分） | |
+| `"sequence": [ ... ]` | 几段拼起来，每段可以来自不同文件 | 倒地 30 帧 + 起身 |
+| `"reverse": true` | 倒着放 | 拿前进动作当后退 |
+
+源动画的帧号可以在 Blender 里导入 FBX 后看时间轴，或者在 Mixamo 网页预览里估一下（30 帧 = 1 秒）。
+
+### 5. 检查
+
+游戏里按 1 显示判定框，看拳脚和红色攻击框是否重合。对不上时有两种改法：改 `"peak"`（换一帧）、或者改 `data/greybox_fighter.json` 里的判定框位置（让判定迁就美术）。
+
+### 其他 FBX 来源
+
+只要是带骨骼的 FBX、骨骼名字里有 `LeftHand` / `RightFoot` / `LeftToeBase` 这样的命名（Mixamo 标准），都能直接用。别的命名规则的骨骼需要改 `render_fbx.py` 里的 `group_of_bone` 和 `EFFECTORS`。渲染出来后也可以导入 Aseprite 再手工修几张关键帧。
